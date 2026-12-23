@@ -59,10 +59,32 @@
   .confirm-btn { flex: 1; padding: 12px; border-radius: 8px; border: none; font-size: 14px; font-family: inherit; cursor: pointer; font-weight: 600; }
   .confirm-btn.cancel { background: #F5F0E8; color: #7A6A56; }
   .confirm-btn.delete { background: #C0392B; color: #fff; }
+
+  .owner-badge { display: inline-block; font-size: 13px; padding: 3px 10px; border-radius: 20px; font-weight: 600; margin-bottom: 8px; margin-left: 6px; background: #E8EEF9; color: #2B4A8B; }
+  .answer-text.clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .more-btn { background: none; border: none; color: #3B6D11; font-size: 13px; font-family: inherit; cursor: pointer; padding: 4px 0 0; text-decoration: underline; }
+  #lock-screen { position: fixed; inset: 0; background: #F5F0E8; display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 1rem; }
+  .lock-box { background: #fff; border: 1px solid #E0D5C5; border-radius: 16px; padding: 2rem 1.5rem; width: 100%; max-width: 340px; text-align: center; }
+  .lock-title { font-size: 17px; font-weight: 600; color: #3D2E1E; margin-bottom: 6px; }
+  .lock-sub { font-size: 13px; color: #7A6A56; margin-bottom: 1.25rem; }
+  .lock-input { width: 100%; padding: 12px; border: 1px solid #D0C4B0; border-radius: 8px; font-size: 16px; font-family: inherit; background: #FAF7F2; color: #3D2E1E; outline: none; margin-bottom: 10px; }
+  .lock-btn { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #8B6F47; color: #FAF7F2; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; }
+  .lock-err { color: #C0392B; font-size: 13px; min-height: 18px; margin-top: 8px; }
 </style>
 </head>
 <body>
 
+<div id="lock-screen">
+  <div class="lock-box">
+    <div class="lock-title">🔒 管理画面</div>
+    <div class="lock-sub">パスワードを入力してください</div>
+    <input type="password" id="lock-input" class="lock-input" placeholder="パスワード" autocomplete="current-password">
+    <button class="lock-btn" onclick="tryUnlock()">開く</button>
+    <div class="lock-err" id="lock-err"></div>
+  </div>
+</div>
+
+<div id="app" style="display:none;">
 <div class="header">
   <div>
     <div class="header-title">管理画面｜よしきの相談室</div>
@@ -100,9 +122,10 @@
     </div>
   </div>
 </div>
+</div>
 
 <script>
-var GAS_URL = 'https://script.google.com/macros/s/AKfycbwfEQz_rwzxYGu85xuTTecPYvwb76Je3Hg1RkUrGbejH7JPNxZfqQ1tO2n4Hctp7BDMEg/exec';
+var GAS_URL = 'https://script.google.com/macros/s/AKfycbzbarRBgP5sUVoo6qMJEFjqFUBHdcGuOCRwYQy74F4kufGLEOF0aVcGhdoY0BvhMiPO4w/exec';
 var allData = [];
 var currentFilter = 'all';
 var pendingDeleteRow = null;
@@ -254,7 +277,7 @@ function renderCards() {
 
     var answerHtml = '';
     if (isAnswered && q.answer) {
-      answerHtml = '<div class="answer-box"><div class="answer-label">✅ よしきの回答</div><div class="answer-text">' + escapeHtml(q.answer) + '</div></div>';
+      answerHtml = '<div class="answer-box"><div class="answer-label">✅ よしきの回答</div><div class="answer-text clamped" id="ans-' + idx + '">' + escapeHtml(q.answer) + '</div><button class="more-btn" id="more-' + idx + '" style="display:none" onclick="toggleMore(' + idx + ')">続きを見る</button></div>';
     } else if (!isAnswered) {
       answerHtml = '<div class="answer-input-area">'
         + '<div class="answer-input-label">最終回答を入力（オプチャ投稿と同じ内容をコピペ）</div>'
@@ -262,8 +285,10 @@ function renderCards() {
         + '</div>';
     }
 
+    var ownerVal = String(q.is_owner || q.owner || '');
+    var isOwnerMember = ownerVal.indexOf('ではありません') < 0 && ownerVal.indexOf("OWNER'S生") >= 0;
     return '<div class="q-card ' + (isAnswered ? 'answered' : '') + '">'
-      + '<div class="badge ' + (isAnswered ? 'answered' : 'unanswered') + '">' + (isAnswered ? '回答済み' : '新しい質問') + '</div>'
+      + '<div><span class="badge ' + (isAnswered ? 'answered' : 'unanswered') + '">' + (isAnswered ? '回答済み' : '新しい質問') + '</span>' + (isOwnerMember ? '<span class="owner-badge">OWNER\'S生</span>' : '') + '</div>'
       + '<div class="q-box"><div class="q-box-label">新しい質問</div><div class="q-text">' + escapeHtml(q.question) + '</div></div>'
       + '<div class="q-time">' + timeAgo(q.time) + '</div>'
       + '<div class="divider"></div>'
@@ -276,6 +301,16 @@ function renderCards() {
       + '</div>'
     + '</div>';
   }).join('');
+  allData.forEach(function(_, i) {
+    var a = document.getElementById('ans-' + i), b = document.getElementById('more-' + i);
+    if (a && b && a.scrollHeight > a.clientHeight + 1) b.style.display = 'inline-block';
+  });
+}
+
+function toggleMore(i) {
+  var a = document.getElementById('ans-' + i), b = document.getElementById('more-' + i);
+  var c = a.classList.toggle('clamped');
+  b.textContent = c ? '続きを見る' : '閉じる';
 }
 
 function loadQuestions() {
@@ -291,7 +326,96 @@ function loadQuestions() {
     });
 }
 
-loadQuestions();
+// ===== パスワードロック =====
+var LOCK_HASH = 'e44a04b70e304c521154172f628d98195acb99fa99b00da7e20d62ad1ed0af3d';
+var LOCK_KEY = 'yoshiki_admin_auth';
+
+function sha256Fallback(ascii) {
+  function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
+  var mp = Math.pow, mw = mp(2, 32), i, j, result = '';
+  var words = [], abl = ascii.length * 8;
+  var hash = sha256Fallback.h = sha256Fallback.h || [];
+  var k = sha256Fallback.k = sha256Fallback.k || [];
+  var pc = k.length, ic = {};
+  for (var c = 2; pc < 64; c++) {
+    if (!ic[c]) {
+      for (i = 0; i < 313; i += c) ic[i] = c;
+      hash[pc] = (mp(c, .5) * mw) | 0;
+      k[pc++] = (mp(c, 1 / 3) * mw) | 0;
+    }
+  }
+  ascii += '\x80';
+  while (ascii.length % 64 - 56) ascii += '\x00';
+  for (i = 0; i < ascii.length; i++) {
+    j = ascii.charCodeAt(i);
+    if (j >> 8) return;
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words[words.length] = ((abl / mw) | 0);
+  words[words.length] = (abl);
+  for (j = 0; j < words.length;) {
+    var w = words.slice(j, j += 16), oldHash = hash;
+    hash = hash.slice(0, 8);
+    for (i = 0; i < 64; i++) {
+      var w15 = w[i - 15], w2 = w[i - 2];
+      var a = hash[0], e = hash[4];
+      var t1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & hash[5]) ^ (~e & hash[6])) + k[i]
+        + (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+      var t2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash = [(t1 + t2) | 0].concat(hash);
+      hash[4] = (hash[4] + t1) | 0;
+    }
+    for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+  }
+  for (i = 0; i < 8; i++) {
+    for (j = 3; j + 1; j--) {
+      var b = (hash[i] >> (j * 8)) & 255;
+      result += ((b < 16) ? 0 : '') + b.toString(16);
+    }
+  }
+  return result;
+}
+
+function sha256Hex(str) {
+  var utf8 = unescape(encodeURIComponent(str));
+  if (window.crypto && crypto.subtle && window.isSecureContext) {
+    var bytes = new Uint8Array(utf8.length);
+    for (var i = 0; i < utf8.length; i++) bytes[i] = utf8.charCodeAt(i);
+    return crypto.subtle.digest('SHA-256', bytes).then(function(buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function(b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    });
+  }
+  return Promise.resolve(sha256Fallback(utf8));
+}
+
+function unlockApp() {
+  document.getElementById('lock-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  loadQuestions();
+}
+
+function tryUnlock() {
+  var v = document.getElementById('lock-input').value;
+  sha256Hex(v).then(function(h) {
+    if (h === LOCK_HASH) {
+      try { localStorage.setItem(LOCK_KEY, LOCK_HASH); } catch (e) {}
+      unlockApp();
+    } else {
+      document.getElementById('lock-err').textContent = 'パスワードが違います';
+      document.getElementById('lock-input').value = '';
+    }
+  });
+}
+
+document.getElementById('lock-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') tryUnlock();
+});
+
+(function() {
+  var ok = false;
+  try { ok = localStorage.getItem(LOCK_KEY) === LOCK_HASH; } catch (e) {}
+  if (ok) unlockApp();
+})();
 </script>
 </body>
 </html>
